@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en" ng-app="investApp">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Invest Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- AngularJS & ngRoute CDN -->
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular.min.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.3/angular-route.min.js"></script>
+  <script src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-logo">₹</span>
+        <span class="brand-text">SmartInvest</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#!/" ng-class="{'active': isActive('/')}">Home</a>
+        <a href="#!/stocks" ng-class="{'active': isActive('/stocks')}">Stocks</a>
+        <a href="#!/funds" ng-class="{'active': isActive('/funds')}">Mutual Funds</a>
+        <a href="#!/compare" ng-class="{'active': isActive('/compare')}">Comparison</a>
+      </nav>
+    </header>
+
+    <main class="content" ng-controller="NavCtrl">
+      <div ng-view></div>
+    </main>
+
+    <footer class="footer">
+      <span>Educational demo only · Not financial advice</span>
+    </footer>
+  </div>
+
+  <!-- Templates -->
+  <script type="text/ng-template" id="home.html">
+    <section class="grid-2">
+      <div class="card">
+        <h2>High Return Stocks</h2>
+        <p class="subtitle">Top gainers based on 1-year returns.</p>
+        <div class="list-scroll">
+          <div class="item-row" ng-repeat="s in stocks | orderBy:'-oneYearReturn' | limitTo:5">
+            <div>
+              <div class="item-title">{{s.name}}</div>
+              <div class="item-sub">₹{{s.price | number:2}} · {{s.sector}}</div>
+            </div>
+            <div class="pill pill-positive">{{s.oneYearReturn}}%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Top Mutual Funds</h2>
+        <p class="subtitle">Consistent performers across categories.</p>
+        <div class="list-scroll">
+          <div class="item-row" ng-repeat="f in funds | orderBy:'-threeYearReturn' | limitTo:5">
+            <div>
+              <div class="item-title">{{f.name}}</div>
+              <div class="item-sub">{{f.category}} · NAV ₹{{f.nav | number:2}}</div>
+            </div>
+            <div class="pill pill-positive">{{f.threeYearReturn}}%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card highlight-card" ng-if="bestOption">
+      <h2>Best Investment Highlight</h2>
+      <p class="subtitle">Based on highest 3-year risk-adjusted return.</p>
+      <div class="highlight-grid">
+        <div>
+          <div class="tag">{{bestOption.type}}</div>
+          <h3>{{bestOption.name}}</h3>
+          <p class="item-sub">
+            {{bestOption.description}}
+          </p>
+        </div>
+        <div class="highlight-metrics">
+          <div class="metric">
+            <span>3Y Return</span>
+            <strong>{{bestOption.threeYearReturn}}%</strong>
+          </div>
+          <div class="metric">
+            <span>Risk Level</span>
+            <strong>{{bestOption.risk}}</strong>
+          </div>
+          <div class="metric">
+            <span>Suggested Horizon</span>
+            <strong>{{bestOption.horizon}}</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+  </script>
+
+  <script type="text/ng-template" id="stocks.html">
+    <section class="card">
+      <header class="card-header">
+        <div>
+          <h2>High Return Stocks</h2>
+          <p class="subtitle">Filter by sector, risk level, and return.</p>
+        </div>
+        <div class="filters">
+          <input type="text" class="input" placeholder="Search by name or sector"
+                 ng-model="searchText" />
+          <select class="input" ng-model="selectedSector">
+            <option value="">All sectors</option>
+            <option ng-repeat="sector in sectors" value="{{sector}}">{{sector}}</option>
+          </select>
+          <select class="input" ng-model="selectedRisk">
+            <option value="">All risk levels</option>
+            <option ng-repeat="risk in risks" value="{{risk}}">{{risk}}</option>
+          </select>
+          <select class="input" ng-model="sortKey">
+            <option value="-oneYearReturn">Return (1Y) high → low</option>
+            <option value="-threeYearReturn">Return (3Y) high → low</option>
+            <option value="-price">Price high → low</option>
+          </select>
+        </div>
+      </header>
+
+      <div class="table">
+        <div class="table-row table-header">
+          <div>Name</div>
+          <div>Sector</div>
+          <div>Price (₹)</div>
+          <div>1Y Return</div>
+          <div>3Y Return</div>
+          <div>Risk</div>
+          <div>Performance</div>
+        </div>
+        <div class="table-row" ng-repeat="s in filteredStocks() | orderBy:sortKey">
+          <div>{{s.name}}</div>
+          <div>{{s.sector}}</div>
+          <div>{{s.price | number:2}}</div>
+          <div class="text-positive">{{s.oneYearReturn}}%</div>
+          <div class="text-positive">{{s.threeYearReturn}}%</div>
+          <div>{{s.risk}}</div>
+          <div>
+            <div class="bar-track">
+              <div class="bar-fill" ng-style="{'width': s.oneYearReturn + '%'}"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </script>
+
+  <script type="text/ng-template" id="funds.html">
+    <section class="card">
+      <header class="card-header">
+        <div>
+          <h2>Top Mutual Funds</h2>
+          <p class="subtitle">Compare categories and risk profiles.</p>
+        </div>
+        <div class="filters">
+          <input type="text" class="input" placeholder="Search by name or category"
+                 ng-model="searchText" />
+          <select class="input" ng-model="selectedCategory">
+            <option value="">All categories</option>
+            <option ng-repeat="c in categories" value="{{c}}">{{c}}</option>
+          </select>
+          <select class="input" ng-model="selectedRisk">
+            <option value="">All risk levels</option>
+            <option ng-repeat="risk in risks" value="{{risk}}">{{risk}}</option>
+          </select>
+          <select class="input" ng-model="sortKey">
+            <option value="-oneYearReturn">Return (1Y) high → low</option>
+            <option value="-threeYearReturn">Return (3Y) high → low</option>
+            <option value="-nav">NAV high → low</option>
+          </select>
+        </div>
+      </header>
+
+      <div class="table">
+        <div class="table-row table-header">
+          <div>Name</div>
+          <div>Category</div>
+          <div>NAV (₹)</div>
+          <div>1Y Return</div>
+          <div>3Y Return</div>
+          <div>Risk</div>
+          <div>Performance</div>
+        </div>
+        <div class="table-row" ng-repeat="f in filteredFunds() | orderBy:sortKey">
+          <div>{{f.name}}</div>
+          <div>{{f.category}}</div>
+          <div>{{f.nav | number:2}}</div>
+          <div class="text-positive">{{f.oneYearReturn}}%</div>
+          <div class="text-positive">{{f.threeYearReturn}}%</div>
+          <div>{{f.risk}}</div>
+          <div>
+            <div class="bar-track">
+              <div class="bar-fill bar-fund" ng-style="{'width': f.threeYearReturn + '%'}"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </script>
+
+  <script type="text/ng-template" id="compare.html">
+    <section class="grid-2">
+      <div class="card">
+        <h2>Pick a Stock</h2>
+        <select class="input full-width" size="8"
+                ng-model="selectedStock"
+                ng-options="s as (s.name + ' · ' + s.oneYearReturn + '% 1Y') for s in stocks">
+        </select>
+      </div>
+
+      <div class="card">
+        <h2>Pick a Mutual Fund</h2>
+        <select class="input full-width" size="8"
+                ng-model="selectedFund"
+                ng-options="f as (f.name + ' · ' + f.oneYearReturn + '% 1Y') for f in funds">
+        </select>
+      </div>
+    </section>
+
+    <section class="card" ng-if="selectedStock && selectedFund">
+      <h2>Side‑by‑Side Comparison</h2>
+      <p class="subtitle">Returns, risk, and suggested investment period.</p>
+
+      <div class="comparison-grid">
+        <div class="comparison-column">
+          <h3>{{selectedStock.name}}</h3>
+          <p class="item-sub">{{selectedStock.sector}} sector stock</p>
+          <div class="metric">
+            <span>1Y Return</span>
+            <strong>{{selectedStock.oneYearReturn}}%</strong>
+          </div>
+          <div class="metric">
+            <span>3Y Return</span>
+            <strong>{{selectedStock.threeYearReturn}}%</strong>
+          </div>
+          <div class="metric">
+            <span>Risk</span>
+            <strong>{{selectedStock.risk}}</strong>
+          </div>
+          <div class="metric">
+            <span>Suggested Horizon</span>
+            <strong>{{selectedStock.horizon}}</strong>
+          </div>
+        </div>
+
+        <div class="comparison-column">
+          <h3>{{selectedFund.name}}</h3>
+          <p class="item-sub">{{selectedFund.category}} mutual fund</p>
+          <div class="metric">
+            <span>1Y Return</span>
+            <strong>{{selectedFund.oneYearReturn}}%</strong>
+          </div>
+          <div class="metric">
+            <span>3Y Return</span>
+            <strong>{{selectedFund.threeYearReturn}}%</strong>
+          </div>
+          <div class="metric">
+            <span>Risk</span>
+            <strong>{{selectedFund.risk}}</strong>
+          </div>
+          <div class="metric">
+            <span>Suggested Horizon</span>
+            <strong>{{selectedFund.horizon}}</strong>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="center">Visual Return Comparison (3Y)</h3>
+      <div class="compare-bars">
+        <div class="compare-bar">
+          <span>{{selectedStock.name}}</span>
+          <div class="bar-track">
+            <div class="bar-fill" ng-style="{'width': selectedStock.threeYearReturn + '%'}"></div>
+          </div>
+          <span class="bar-label">{{selectedStock.threeYearReturn}}%</span>
+        </div>
+        <div class="compare-bar">
+          <span>{{selectedFund.name}}</span>
+          <div class="bar-track">
+            <div class="bar-fill bar-fund" ng-style="{'width': selectedFund.threeYearReturn + '%'}"></div>
+          </div>
+          <span class="bar-label">{{selectedFund.threeYearReturn}}%</span>
+        </div>
+      </div>
+
+      <div class="best-tag" ng-if="comparisonBest()">
+        Best option based on 3Y return and lower risk:
+        <strong>{{comparisonBest().name}}</strong>
+        <span class="tag">{{comparisonBest().type}}</span>
+      </div>
+    </section>
+  </script>
+</body>
+</html>
+
